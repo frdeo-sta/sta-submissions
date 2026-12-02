@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#6b1d2a">
+<title>STA Submissions</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="STA Submissions">
+<style>
+  :root{
+    --ink:#1f2328; --muted:#5d6670; --line:#e3ded4; --bg:#f7f4ee; --card:#fff;
+    --accent:#6b1d2a; --accent-2:#8c2a3b; --soft:#f3e9e4; --ok:#1e6b45; --warn:#9a5b00; --bad:#a1262d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+  header{background:var(--accent);color:#fff;padding:18px 16px 16px}
+  header h1{margin:0;font:600 20px/1.25 Georgia,"Times New Roman",serif;letter-spacing:.2px}
+  header p{margin:2px 0 0;font-size:13px;opacity:.85}
+  main{max-width:760px;margin:0 auto;padding:16px 14px 60px}
+  h2{font:600 19px/1.3 Georgia,"Times New Roman",serif;margin:6px 0 12px}
+  h3{font-size:15px;margin:18px 0 6px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px;margin:0 0 12px}
+  .card.click{cursor:pointer;transition:border-color .15s}
+  .card.click:hover{border-color:var(--accent-2)}
+  .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .between{justify-content:space-between}
+  .muted{color:var(--muted);font-size:14px}
+  .small{font-size:13px}
+  .pre{white-space:pre-wrap}
+  .tag{display:inline-block;font-size:12px;padding:2px 8px;border-radius:99px;background:var(--soft);color:var(--accent);font-weight:600}
+  .tag.ok{background:#e4f2ea;color:var(--ok)} .tag.warn{background:#fbefd9;color:var(--warn)} .tag.bad{background:#f8e1e2;color:var(--bad)} .tag.grey{background:#eceae6;color:#555}
+  label{display:block;font-size:14px;font-weight:600;margin:12px 0 4px}
+  input[type=text],input[type=password],input[type=number],input[type=datetime-local],textarea,select{
+    width:100%;font:inherit;padding:10px 12px;border:1px solid #cfc8bb;border-radius:9px;background:#fff;color:var(--ink)}
+  textarea{min-height:90px;resize:vertical}
+  textarea.tall{min-height:200px}
+  input:focus,textarea:focus,select:focus{outline:2px solid var(--accent-2);outline-offset:1px;border-color:transparent}
+  button,.btn{font:inherit;font-weight:600;border:0;border-radius:9px;padding:10px 16px;cursor:pointer;background:var(--accent);color:#fff;text-decoration:none;display:inline-block}
+  button:hover,.btn:hover{background:var(--accent-2)}
+  button.secondary,.btn.secondary{background:#fff;color:var(--accent);border:1px solid var(--accent)}
+  button.secondary:hover,.btn.secondary:hover{background:var(--soft)}
+  button.link{background:none;color:var(--accent);padding:4px 0;text-decoration:underline;font-weight:500}
+  button:disabled{opacity:.5;cursor:default}
+  .big{width:100%;padding:14px;font-size:17px}
+  .pickers{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+  .pickers label{margin:0;display:flex;align-items:center;justify-content:center;gap:6px;padding:14px 8px;border:2px dashed #cfc8bb;border-radius:10px;background:#fff;cursor:pointer;color:var(--accent);text-align:center}
+  .pickers input{display:none}
+  .files{list-style:none;padding:0;margin:10px 0 0}
+  .files li{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid var(--line);border-radius:9px;margin-bottom:6px;background:#fff}
+  .files img,.files .icon{width:44px;height:44px;border-radius:6px;object-fit:cover;flex:none;background:var(--soft);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--accent)}
+  .files .name{flex:1;min-width:0;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .files button{background:none;color:var(--bad);padding:4px 8px;font-size:18px;line-height:1}
+  .bar{height:8px;background:#eceae6;border-radius:99px;overflow:hidden;margin:10px 0 4px}
+  .bar>div{height:100%;width:0;background:var(--accent);transition:width .3s}
+  .msg{padding:10px 12px;border-radius:9px;margin:10px 0;font-size:14px}
+  .msg.err{background:#f8e1e2;color:var(--bad)} .msg.ok{background:#e4f2ea;color:var(--ok)} .msg.info{background:var(--soft);color:var(--accent)}
+  details{border:1px solid var(--line);border-radius:10px;background:#fffdf9;margin:10px 0}
+  details summary{cursor:pointer;padding:10px 12px;font-weight:600;color:var(--accent)}
+  details .pre{padding:0 12px 12px}
+  .receipt{font:700 32px/1 ui-monospace,Menlo,Consolas,monospace;letter-spacing:4px;color:var(--accent);margin:8px 0}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .stat{font-size:13px;color:var(--muted)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .filelinks a{display:inline-block;margin:2px 8px 2px 0;font-size:14px;color:var(--accent)}
+  .hidden{display:none!important}
+  .center{text-align:center}
+  .spinner{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin:40px auto 10px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @media (max-width:480px){.grid2{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <h1 id="appTitle">Assignment Submissions</h1>
+  <p id="appSub"></p>
+  <button id="installBtn" class="secondary hidden" style="margin-top:10px;padding:6px 12px;font-size:14px">⬇ Install this app on your phone</button>
+</header>
+<main id="app">
+  <div class="spinner"></div>
+  <p class="center muted">Loading…</p>
+</main>
+
+<script>
+/* ---------- helpers ---------- */
+var API = 'https://script.google.com/macros/s/AKfycbyMrIGBHBqWJ_1kc_-tTju099Cx_d7vZbff6q3Jr0J5LPWfL72Z_DpYKKFbXJNp39S1/exec';
+function run(fn) {
+  var args = Array.prototype.slice.call(arguments, 1);
+  return fetch(API, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ fn: fn, args: args })
+  }).catch(function () {
+    throw new Error('No connection. Check your data or Wi-Fi and try again.');
+  }).then(function (r) {
+    return r.json().catch(function () { throw new Error('The server did not answer properly. Please try again.'); });
+  }).then(function (j) {
+    if (!j || !j.ok) throw new Error((j && j.error) || 'Something went wrong.');
+    return j.data;
+  });
+}
+function el(tag, attrs) {
+  var n = document.createElement(tag);
+  attrs = attrs || {};
+  Object.keys(attrs).forEach(function (k) {
+    var v = attrs[k];
+    if (v === null || v === undefined || v === false) return;
+    if (k === 'text') n.textContent = v;
+    else if (k === 'class') n.className = v;
+    else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), v);
+    else if (k === 'value') n.value = v;
+    else if (k === 'checked') n.checked = !!v;
+    else n.setAttribute(k, v === true ? '' : v);
+  });
+  for (var i = 2; i < arguments.length; i++) {
+    var c = arguments[i];
+    if (c === null || c === undefined || c === false) continue;
+    if (Array.isArray(c)) c.forEach(function (x) { if (x) n.appendChild(typeof x === 'string' ? document.createTextNode(x) : x); });
+    else n.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+  }
+  return n;
+}
+var app = document.getElementById('app');
+function show() { app.innerHTML = ''; for (var i = 0; i < arguments.length; i++) if (arguments[i]) app.appendChild(arguments[i]); window.scrollTo(0, 0); }
+function msg(kind, text) { return el('div', { class: 'msg ' + kind, text: text }); }
+function loading(text) { return el('div', {}, el('div', { class: 'spinner' }), el('p', { class: 'center muted', text: text || 'Loading…' })); }
+function safeUrl(u) { return /^https:\/\//.test(String(u || '')) ? u : null; }
+function fmtDue(d) {
+  if (!d) return '';
+  var t = new Date(d + ':00+03:00');
+  if (isNaN(t)) return d.replace('T', ' ');
+  return t.toLocaleString('en-GB', { timeZone: 'Africa/Nairobi', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+}
+function isPast(d) { if (!d) return false; var t = new Date(d + ':00+03:00'); return !isNaN(t) && Date.now() > t.getTime(); }
+function sizeText(b) { return b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB'; }
+function store(k, v) { try { if (v === undefined) return sessionStorage.getItem(k); if (v === null) sessionStorage.removeItem(k); else sessionStorage.setItem(k, v); } catch (e) { return null; } }
+
+var CONFIG = { maxFileMb: 15 };
+var PARAMS = {};
+
+/* ---------- start ---------- */
+(function () {
+  var q = new URLSearchParams(location.search);
+  q.forEach(function (v, k) { PARAMS[k] = v; });
+  run('getConfig').then(function (c) {
+    CONFIG = c;
+    document.getElementById('appTitle').textContent = c.title;
+    document.getElementById('appSub').textContent = c.teacher + ' · ' + c.institution;
+    if (PARAMS.page === 'result') resultView();
+    else studentHome();
+  }).catch(function (e) {
+    show(msg('err', e.message), el('p', { class: 'center' }, el('button', { text: 'Try again', onclick: function () { location.reload(); } })));
+  });
+})();
+var installEvt = null;
+window.addEventListener('beforeinstallprompt', function (e) {
+  e.preventDefault(); installEvt = e;
+  document.getElementById('installBtn').classList.remove('hidden');
+});
+document.getElementById('installBtn').addEventListener('click', function () {
+  if (!installEvt) return;
+  installEvt.prompt();
+  installEvt.userChoice.then(function () { installEvt = null; document.getElementById('installBtn').classList.add('hidden'); });
+});
+window.addEventListener('appinstalled', function () { document.getElementById('installBtn').classList.add('hidden'); });
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
+}
+
+/* =====================================================================
+   STUDENT
+   ===================================================================== */
+var ASSIGNMENTS = [];
+
+function studentHome() {
+  show(loading('Loading assignments…'));
+  run('getOpenAssignments').then(function (list) {
+    ASSIGNMENTS = list;
+    if (PARAMS.a) {
+      var pre = list.filter(function (a) { return a.id === PARAMS.a; })[0];
+      PARAMS.a = null;
+      if (pre) return assignmentView(pre);
+    }
+    var cards = list.map(function (a) {
+      return el('div', { class: 'card click', onclick: function () { assignmentView(a); } },
+        el('div', { class: 'row between' },
+          el('strong', { text: a.title }),
+          a.dueDate ? el('span', { class: 'tag' + (isPast(a.dueDate) ? ' warn' : ''), text: (isPast(a.dueDate) ? 'Was due ' : 'Due ') + fmtDue(a.dueDate) }) : null),
+        a.course ? el('div', { class: 'muted', text: a.course }) : null);
+    });
+    show(
+      el('h2', { text: 'Submit your work' }),
+      el('p', { class: 'muted', text: 'Choose the assignment. You can upload photos of handwritten pages, scans, PDF or Word files.' }),
+      list.length ? el('div', {}, cards) : msg('info', 'There are no assignments open for submission right now.'),
+      el('p', { class: 'center' }, el('button', { class: 'link', text: 'Check the result of work I submitted', onclick: resultView }))
+    );
+  }).catch(function (e) { show(msg('err', e.message)); });
+}
+
+function assignmentView(a) {
+  var files = [];
+  var saved = {}; try { saved = JSON.parse(localStorage.getItem('student') || '{}'); } catch (e) {}
+  var name = el('input', { type: 'text', autocomplete: 'name', value: saved.name || '', placeholder: 'e.g. John Mwangi' });
+  var reg = el('input', { type: 'text', value: saved.reg || '', placeholder: 'e.g. STA/24/015' });
+  var cls = el('input', { type: 'text', value: saved.cls || '', placeholder: 'e.g. Theology I' });
+  var comment = el('textarea', { placeholder: 'Optional message to your lecturer' });
+  var list = el('ul', { class: 'files' });
+  var status = el('div');
+  var cam = el('input', { type: 'file', accept: 'image/*', capture: 'environment' });
+  var pick = el('input', { type: 'file', multiple: true, accept: 'image/*,.pdf,.doc,.docx,application/pdf,application/msword,application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+  var submit = el('button', { class: 'big', text: 'Submit' });
+
+  function addFiles(fl) {
+    Array.prototype.forEach.call(fl || [], function (f) { files.push(f); });
+    cam.value = ''; pick.value = '';
+    renderFiles();
+  }
+  cam.addEventListener('change', function () { addFiles(cam.files); });
+  pick.addEventListener('change', function () { addFiles(pick.files); });
+
+  function renderFiles() {
+    list.innerHTML = '';
+    files.forEach(function (f, i) {
+      var thumb;
+      if (/^image\//.test(f.type) && !/hei[cf]/i.test(f.type)) {
+        thumb = el('img', { alt: '' });
+        thumb.src = URL.createObjectURL(f);
+      } else {
+        var ext = (f.name.split('.').pop() || 'FILE').toUpperCase().slice(0, 4);
+        thumb = el('div', { class: 'icon', text: ext });
+      }
+      list.appendChild(el('li', {},
+        thumb,
+        el('div', { class: 'name' }, el('div', { text: (i + 1) + '. ' + f.name }), el('div', { class: 'muted small', text: sizeText(f.size) })),
+        el('button', { title: 'Remove', 'aria-label': 'Remove ' + f.name, text: '×', onclick: function () { files.splice(i, 1); renderFiles(); } })
+      ));
+    });
+  }
+
+  submit.addEventListener('click', function () {
+    status.innerHTML = '';
+    var n = name.value.trim();
+    if (!n) return status.appendChild(msg('err', 'Please enter your full name.'));
+    if (!files.length) return status.appendChild(msg('err', 'Please add at least one photo or file.'));
+    try { localStorage.setItem('student', JSON.stringify({ name: n, reg: reg.value.trim(), cls: cls.value.trim() })); } catch (e) {}
+    doUpload(a, { assignmentId: a.id, studentName: n, regNo: reg.value.trim(), className: cls.value.trim(), comment: comment.value.trim() }, files.slice(), status, submit);
+  });
+
+  show(
+    el('button', { class: 'link', text: '← All assignments', onclick: studentHome }),
+    el('div', { class: 'card' },
+      el('h2', { text: a.title }),
+      el('div', { class: 'row' },
+        a.course ? el('span', { class: 'tag grey', text: a.course }) : null,
+        a.dueDate ? el('span', { class: 'tag' + (isPast(a.dueDate) ? ' warn' : ''), text: (isPast(a.dueDate) ? 'Was due ' : 'Due ') + fmtDue(a.dueDate) }) : null,
+        a.maxMarks ? el('span', { class: 'tag grey', text: 'Out of ' + a.maxMarks + ' marks' }) : null),
+      a.instructions ? el('div', {}, el('h3', { text: 'Instructions' }), el('div', { class: 'pre', text: a.instructions })) : null,
+      a.notes ? el('details', {}, el('summary', { text: 'Notes for this assignment' }), el('div', { class: 'pre', text: a.notes })) : null
+    ),
+    el('div', { class: 'card' },
+      el('h2', { text: 'Your submission' }),
+      el('label', { text: 'Full name *' }), name,
+      el('div', { class: 'grid2' },
+        el('div', {}, el('label', { text: 'Registration number' }), reg),
+        el('div', {}, el('label', { text: 'Class' }), cls)),
+      el('label', { text: 'Your work *' }),
+      el('p', { class: 'muted small', style: 'margin:0', text: 'Add pages in order: page 1 first. Photos are reduced in size automatically so they upload quickly.' }),
+      el('div', { class: 'pickers' },
+        el('label', {}, '📷 Take photo', cam),
+        el('label', {}, '📎 Add files', pick)),
+      list,
+      el('label', { text: 'Message (optional)' }), comment,
+      el('div', { style: 'margin-top:14px' }, submit),
+      status
+    )
+  );
+}
+
+function readAsBase64(blob) {
+  return new Promise(function (resolve, reject) {
+    var r = new FileReader();
+    r.onload = function () { resolve(String(r.result).split(',')[1] || ''); };
+    r.onerror = function () { reject(new Error('Could not read ' + (blob.name || 'file'))); };
+    r.readAsDataURL(blob);
+  });
+}
+
+function loadImage(file) {
+  return new Promise(function (resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () { resolve(img); };
+    img.onerror = function () { reject(new Error('decode')); };
+    img.src = url;
+  });
+}
+
+function compressImage(file) {
+  if (!/^image\/(jpeg|png|webp|heic|heif)$/i.test(file.type)) return Promise.resolve(file);
+  if (file.size < 350 * 1024) return Promise.resolve(file);
+  return loadImage(file).then(function (img) {
+    var max = 2000, w = img.naturalWidth, h = img.naturalHeight;
+    var s = Math.min(1, max / Math.max(w, h));
+    var c = document.createElement('canvas');
+    c.width = Math.round(w * s); c.height = Math.round(h * s);
+    var ctx = c.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(img, 0, 0, c.width, c.height);
+    return new Promise(function (res) { c.toBlob(res, 'image/jpeg', 0.82); });
+  }).then(function (blob) {
+    if (!blob || blob.size >= file.size) return file;
+    var base = file.name.replace(/\.[^.]+$/, '') || 'photo';
+    try { return new File([blob], base + '.jpg', { type: 'image/jpeg' }); }
+    catch (e) { blob.name = base + '.jpg'; return blob; }
+  }).catch(function () { return file; });
+}
+
+function doUpload(a, details, files, status, button) {
+  button.disabled = true;
+  status.innerHTML = '';
+  var bar = el('div'), label = el('div', { class: 'muted small' });
+  status.appendChild(el('div', { class: 'bar' }, bar));
+  status.appendChild(label);
+  var uploaded = [];
+  var d = new Date();
+  var batch = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + ' ' + ('0' + d.getHours()).slice(-2) + ('0' + d.getMinutes()).slice(-2);
+  var limit = (CONFIG.maxFileMb || 15) * 1024 * 1024;
+
+  var chain = Promise.resolve();
+  files.forEach(function (f, i) {
+    chain = chain.then(function () {
+      label.textContent = 'Preparing ' + (i + 1) + ' of ' + files.length + '…';
+      return compressImage(f);
+    }).then(function (ready) {
+      if (ready.size > limit) throw new Error((f.name || 'A file') + ' is too large (over ' + CONFIG.maxFileMb + ' MB).');
+      label.textContent = 'Uploading ' + (i + 1) + ' of ' + files.length + '…';
+      return readAsBase64(ready).then(function (b64) {
+        return run('uploadFile', a.id, details.studentName, details.regNo, {
+          name: ready.name || f.name, mimeType: ready.type || f.type, data: b64, index: i + 1, batch: batch
+        });
+      });
+    }).then(function (res) {
+      uploaded.push(res);
+      bar.style.width = Math.round(((i + 1) / files.length) * 100) + '%';
+    });
+  });
+
+  chain.then(function () {
+    label.textContent = 'Saving your submission…';
+    return run('finishSubmission', details, uploaded);
+  }).then(function (r) {
+    receiptView(r, details);
+  }).catch(function (e) {
+    button.disabled = false;
+    status.innerHTML = '';
+    var done = uploaded.length ? ' (' + uploaded.length + ' of ' + files.length + ' files had uploaded.)' : '';
+    status.appendChild(msg('err', e.message + done + ' Please check your connection and press Submit again.'));
+  });
+}
+
+function receiptView(r, details) {
+  show(
+    el('div', { class: 'card center' },
+      el('h2', { text: 'Submitted ✓' }),
+      el('p', { text: r.title }),
+      el('p', { class: 'muted', text: details.studentName + ' · ' + r.fileCount + (r.fileCount === 1 ? ' file' : ' files') + ' · ' + r.submittedAt }),
+      r.late ? el('p', {}, el('span', { class: 'tag warn', text: 'Submitted after the due date' })) : null,
+      el('p', { class: 'muted small', style: 'margin-bottom:0', text: 'Your receipt code' }),
+      el('div', { class: 'receipt', text: r.ref }),
+      el('p', { class: 'muted small', text: 'Write this code down or take a screenshot. You need it to check your result later.' })
+    ),
+    el('div', { class: 'row', style: 'justify-content:center' },
+      el('button', { class: 'secondary', text: 'Submit another', onclick: studentHome }),
+      el('button', { class: 'secondary', text: 'Check a result', onclick: resultView }))
+  );
+}
+
+function resultView() {
+  var ref = el('input', { type: 'text', placeholder: 'e.g. K7M2QX', style: 'text-transform:uppercase' });
+  var who = el('input', { type: 'text', placeholder: 'Registration number or full name' });
+  var out = el('div');
+  var btn = el('button', { text: 'Check', onclick: function () {
+    out.innerHTML = ''; out.appendChild(loading('Checking…'));
+    run('lookupResult', ref.value, who.value).then(function (r) {
+      out.innerHTML = '';
+      var card = el('div', { class: 'card' },
+        el('strong', { text: r.title }),
+        el('div', { class: 'muted small', text: 'Submitted ' + r.submittedAt + ' · ' + r.fileCount + ' file(s)' + (r.late ? ' · late' : '') }));
+      if (r.status === 'Returned') {
+        card.appendChild(el('h3', { text: 'Mark: ' + (r.mark || '—') + (r.maxMarks ? ' / ' + r.maxMarks : '') }));
+        if (r.feedback) card.appendChild(el('div', { class: 'pre', text: r.feedback }));
+      } else {
+        card.appendChild(msg('info', 'Received. Your work has not been returned yet.'));
+      }
+      out.appendChild(card);
+    }).catch(function (e) { out.innerHTML = ''; out.appendChild(msg('err', e.message)); });
+  } });
+  show(
+    el('button', { class: 'link', text: '← Back', onclick: studentHome }),
+    el('div', { class: 'card' },
+      el('h2', { text: 'Check my result' }),
+      el('label', { text: 'Receipt code' }), ref,
+      el('label', { text: 'Registration number or name' }), who,
+      el('div', { style: 'margin-top:12px' }, btn)),
+    out
+  );
+}
+
+</script>
+</body>
+</html>
