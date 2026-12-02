@@ -1,0 +1,15 @@
+{
+  "name": "STA Assignment Submissions",
+  "short_name": "STA Submissions",
+  "description": "Submit assignments to Fr. Deo Nyamutale, St. Thomas Aquinas Seminary.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f4ee",
+  "theme_color": "#6b1d2a",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "192x192", "type": "image/svg+xml", "purpose": "any" },
+    { "src": "icon.svg", "sizes": "512x512", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
