@@ -71,6 +71,17 @@
   .spinner{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin:40px auto 10px}
   @keyframes spin{to{transform:rotate(360deg)}}
   @media (max-width:480px){.grid2{grid-template-columns:1fr}}
+  .opt{display:flex;align-items:flex-start;gap:10px;width:100%;text-align:left;background:#fff;color:var(--ink);border:1px solid #cfc8bb;border-radius:10px;padding:12px 14px;margin:0 0 8px;font-weight:500;line-height:1.4}
+  .opt:hover{background:var(--soft)}
+  .opt .mk{flex:none;width:24px;height:24px;border-radius:50%;border:1px solid #cfc8bb;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:var(--muted)}
+  .opt.right{background:#e4f2ea;border-color:var(--ok);color:var(--ok)}
+  .opt.right .mk{background:var(--ok);border-color:var(--ok);color:#fff}
+  .opt.wrong{background:#f8e1e2;border-color:var(--bad);color:var(--bad)}
+  .opt.wrong .mk{background:var(--bad);border-color:var(--bad);color:#fff}
+  .opt:disabled{opacity:1;cursor:default}
+  .qtext{font:600 18px/1.4 Georgia,"Times New Roman",serif;margin:6px 0 14px}
+  .navrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+  .navrow button{padding:12px 8px}
 </style>
 </head>
 <body>
@@ -150,6 +161,7 @@ var PARAMS = {};
     document.getElementById('appTitle').textContent = c.title;
     document.getElementById('appSub').textContent = c.teacher + ' · ' + c.institution;
     if (PARAMS.page === 'result') resultView();
+    else if (PARAMS.page === 'practice') practiceHome();
     else studentHome();
   }).catch(function (e) {
     show(msg('err', e.message), el('p', { class: 'center' }, el('button', { text: 'Try again', onclick: function () { location.reload(); } })));
@@ -192,6 +204,7 @@ function studentHome() {
         a.course ? el('div', { class: 'muted', text: a.course }) : null);
     });
     show(
+      navRow('submit'),
       el('h2', { text: 'Submit your work' }),
       el('p', { class: 'muted', text: 'Choose the assignment. You can upload photos of handwritten pages, scans, PDF or Word files.' }),
       list.length ? el('div', {}, cards) : msg('info', 'There are no assignments open for submission right now.'),
@@ -409,6 +422,103 @@ function resultView() {
   );
 }
 
+/* =====================================================================
+   PRACTICE QUIZZES
+   ===================================================================== */
+function navRow(active) {
+  return el('div', { class: 'navrow' },
+    el('button', { class: active === 'submit' ? '' : 'secondary', text: '📤 Submit work', onclick: studentHome }),
+    el('button', { class: active === 'practice' ? '' : 'secondary', text: '📝 Practice quizzes', onclick: practiceHome }));
+}
+
+function shuffle(a) {
+  for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+
+function practiceHome() {
+  show(navRow('practice'), loading('Loading topics…'));
+  run('getQuizTopics').then(function (topics) {
+    var cards = topics.map(function (t) {
+      return el('div', { class: 'card click', onclick: function () { quizStart(t); } },
+        el('div', { class: 'row between' }, el('strong', { text: t.topic }), el('span', { class: 'tag', text: 'Start ›' })));
+    });
+    show(
+      navRow('practice'),
+      el('h2', { text: 'Practice quizzes' }),
+      el('p', { class: 'muted', text: 'Choose a topic. Answer one question at a time; you will see at once whether you were right. Practise as often as you like.' }),
+      topics.length ? el('div', {}, cards) : msg('info', 'No quizzes yet. Your lecturer will add them soon.')
+    );
+  }).catch(function (e) { show(navRow('practice'), msg('err', e.message)); });
+}
+
+function quizStart(t) {
+  show(navRow('practice'), loading('Loading questions…'));
+  run('getQuizQuestions', t.id).then(function (data) {
+    if (!data.questions.length) return show(navRow('practice'), msg('info', 'This topic has no questions yet.'));
+    var state = { topic: data.topic, all: data.questions, order: shuffle(data.questions.slice()), i: 0, right: 0, done: 0, round: 1 };
+    quizQuestion(state);
+  }).catch(function (e) { show(navRow('practice'), msg('err', e.message)); });
+}
+
+function quizQuestion(st) {
+  if (st.i >= st.order.length) return quizRoundEnd(st);
+  var q = st.order[st.i];
+  var idx = shuffle([0, 1, 2, 3]);
+  var letters = ['A', 'B', 'C', 'D'];
+  var feedback = el('div');
+  var next = el('button', { class: 'big hidden', text: st.i + 1 < st.order.length ? 'Next question' : 'See my score' });
+  var score = el('span', { class: 'tag grey', text: 'Score ' + st.right + ' / ' + st.done });
+  var buttons = idx.map(function (oi, k) {
+    var mk = el('span', { class: 'mk', text: letters[k] });
+    var b = el('button', { class: 'opt' }, mk, el('span', { text: q.options[oi] }));
+    b.addEventListener('click', function () {
+      var ok = oi === q.answer;
+      st.done++; if (ok) st.right++;
+      buttons.forEach(function (bb, kk) {
+        bb.disabled = true;
+        if (idx[kk] === q.answer) { bb.classList.add('right'); bb.firstChild.textContent = '✓'; }
+      });
+      if (!ok) { b.classList.add('wrong'); mk.textContent = '✗'; }
+      score.textContent = 'Score ' + st.right + ' / ' + st.done;
+      feedback.appendChild(el('div', { class: 'msg ' + (ok ? 'ok' : 'err') },
+        el('strong', { text: ok ? '✓ Correct. ' : '✗ Not quite. ' }),
+        ok ? null : document.createTextNode('The answer is: ' + q.options[q.answer] + '. '),
+        q.explanation ? document.createTextNode(q.explanation) : null));
+      next.classList.remove('hidden');
+      next.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+    return b;
+  });
+  next.addEventListener('click', function () { st.i++; quizQuestion(st); });
+  show(
+    navRow('practice'),
+    el('div', { class: 'row between', style: 'margin-bottom:6px' },
+      el('button', { class: 'link', text: '← Topics', onclick: practiceHome }),
+      score),
+    el('div', { class: 'card' },
+      el('div', { class: 'muted small', text: st.topic + ' · Question ' + (st.i + 1) + ' of ' + st.order.length + (st.round > 1 ? ' · Round ' + st.round : '') }),
+      el('div', { class: 'qtext', text: q.question }),
+      buttons,
+      feedback),
+    next
+  );
+}
+
+function quizRoundEnd(st) {
+  var pct = st.done ? Math.round((st.right / st.done) * 100) : 0;
+  show(
+    navRow('practice'),
+    el('div', { class: 'card center' },
+      el('h2', { text: st.topic }),
+      el('div', { class: 'receipt', text: st.right + ' / ' + st.done }),
+      el('p', { class: 'muted', text: pct + '% correct' + (st.round > 1 ? ' over ' + st.round + ' rounds' : '') }),
+      el('p', { class: 'muted small', text: pct >= 80 ? 'Well done. Try another round to make it stick.' : 'Go through the questions again; they come in a new order each time.' })),
+    el('div', { class: 'row', style: 'justify-content:center' },
+      el('button', { text: 'Go again', onclick: function () { st.order = shuffle(st.all.slice()); st.i = 0; st.round++; quizQuestion(st); } }),
+      el('button', { class: 'secondary', text: 'Other topics', onclick: practiceHome }))
+  );
+}
 </script>
 </body>
 </html>
