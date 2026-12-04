@@ -186,7 +186,7 @@ if ('serviceWorker' in navigator) {
 /* =====================================================================
    TEACHER
    ===================================================================== */
-var PIN = null, TDATA = null;
+var PIN = null, TDATA = null, CUR_COURSE = null;
 
 function teacherLogin() {
   var saved = store('pin');
@@ -209,7 +209,7 @@ function teacherLogin() {
 
 function teacherHome() {
   show(loading());
-  run('getTeacherData', PIN).then(function (d) { TDATA = d; teacherHomeRender(); })
+  run('getTeacherData', PIN).then(function (d) { TDATA = d; backToList(); })
     .catch(function (e) { store('pin', null); PIN = null; show(msg('err', e.message)); setTimeout(teacherLogin, 1500); });
 }
 
@@ -223,40 +223,172 @@ function copyBox(text) {
   return box;
 }
 
+function backToList() { if (CUR_COURSE) courseView(CUR_COURSE); else teacherHomeRender(); }
+function courseOf(a) { return (TDATA.courses || []).filter(function (c) { return c.name === a.course; })[0] || null; }
+
+function assignmentCard(a) {
+  var linkSpot = el('div');
+  return el('div', { class: 'card' },
+    el('div', { class: 'row between' },
+      el('strong', { text: a.title }),
+      el('span', { class: 'tag ' + (a.open ? 'ok' : 'grey'), text: a.open ? 'Open' : 'Closed' })),
+    el('div', { class: 'muted small', text: [CUR_COURSE ? '' : a.course, a.dueDate ? 'Due ' + fmtDue(a.dueDate) : '', a.maxMarks ? 'Out of ' + a.maxMarks : ''].filter(Boolean).join(' · ') }),
+    el('div', { class: 'stat', style: 'margin:6px 0 10px', text: a.count + ' submission' + (a.count === 1 ? '' : 's') + (a.ungraded ? ' · ' + a.ungraded + ' not graded' : '') }),
+    el('div', { class: 'row' },
+      el('button', { text: 'Submissions', onclick: function () { submissionsView(a); } }),
+      el('button', { class: 'secondary', text: 'Edit', onclick: function () { editAssignment(a); } }),
+      el('button', { class: 'secondary', text: 'Student link', onclick: function () { linkSpot.innerHTML = ''; linkSpot.appendChild(copyBox(studentLink(a))); } }),
+      el('button', { class: 'secondary', text: a.open ? 'Close' : 'Reopen', onclick: function (ev) {
+        ev.target.disabled = true;
+        run('setAssignmentOpen', PIN, a.id, !a.open).then(teacherHome).catch(function (e) { alertBox(e.message); ev.target.disabled = false; });
+      } }),
+      el('button', { class: 'link', text: 'Delete', style: 'color:var(--bad)', onclick: function () { linkSpot.innerHTML = ''; linkSpot.appendChild(deleteBox(a)); } })),
+    linkSpot);
+}
+
 function teacherHomeRender() {
+  CUR_COURSE = null;
   var d = TDATA;
   var linkArea = el('div');
-  var cards = d.assignments.map(function (a) {
-    var linkSpot = el('div');
-    return el('div', { class: 'card' },
-      el('div', { class: 'row between' },
-        el('strong', { text: a.title }),
-        el('span', { class: 'tag ' + (a.open ? 'ok' : 'grey'), text: a.open ? 'Open' : 'Closed' })),
-      el('div', { class: 'muted small', text: [a.course, a.dueDate ? 'Due ' + fmtDue(a.dueDate) : '', a.maxMarks ? 'Out of ' + a.maxMarks : ''].filter(Boolean).join(' · ') }),
-      el('div', { class: 'stat', style: 'margin:6px 0 10px', text: a.count + ' submission' + (a.count === 1 ? '' : 's') + (a.ungraded ? ' · ' + a.ungraded + ' not graded' : '') }),
-      el('div', { class: 'row' },
-        el('button', { text: 'Submissions', onclick: function () { submissionsView(a); } }),
-        el('button', { class: 'secondary', text: 'Edit', onclick: function () { editAssignment(a); } }),
-        el('button', { class: 'secondary', text: 'Student link', onclick: function () { linkSpot.innerHTML = ''; linkSpot.appendChild(copyBox(studentLink(a))); } }),
-        el('button', { class: 'secondary', text: a.open ? 'Close' : 'Reopen', onclick: function (ev) {
-          ev.target.disabled = true;
-          run('setAssignmentOpen', PIN, a.id, !a.open).then(teacherHome).catch(function (e) { alertBox(e.message); ev.target.disabled = false; });
-        } }),
-        el('button', { class: 'link', text: 'Delete', style: 'color:var(--bad)', onclick: function () { linkSpot.innerHTML = ''; linkSpot.appendChild(deleteBox(a)); } })),
-      linkSpot);
+  var courses = d.courses || [];
+  var courseCards = courses.map(function (c) {
+    var list = d.assignments.filter(function (a) { return a.course === c.name; });
+    var ung = list.reduce(function (n, a) { return n + (a.ungraded || 0); }, 0);
+    return el('div', { class: 'card click', onclick: function () { courseView(c.id); } },
+      el('div', { class: 'row between' }, el('strong', { text: c.name }), el('span', { class: 'tag', text: 'Open ›' })),
+      el('div', { class: 'muted small', text: [
+        c.notes + (c.notes === 1 ? ' notes file' : ' notes files'),
+        c.topics + (c.topics === 1 ? ' practice topic' : ' practice topics'),
+        list.length + (list.length === 1 ? ' assignment' : ' assignments')].join(' · ') }),
+      ung ? el('div', { class: 'stat', style: 'margin-top:6px', text: ung + ' submission' + (ung === 1 ? '' : 's') + ' not graded' }) : null);
   });
+  var loose = d.assignments.filter(function (a) { return !courseOf(a); });
   show(
     el('div', { class: 'row between' },
-      el('h2', { text: 'Your assignments' }),
-      el('button', { text: '+ New assignment', onclick: function () { editAssignment(null); } })),
+      el('h2', { text: 'Your courses' }),
+      el('button', { text: '+ Add course', onclick: function () { editCourse(null); } })),
     el('div', { class: 'row small', style: 'margin-bottom:12px' },
       safeUrl(d.rootUrl) ? el('a', { class: 'btn secondary', href: d.rootUrl, target: '_blank', text: 'Drive folder' }) : null,
       safeUrl(d.sheetUrl) ? el('a', { class: 'btn secondary', href: d.sheetUrl, target: '_blank', text: 'Records sheet' }) : null,
-      el('button', { class: 'secondary', text: 'Link to all assignments', onclick: function () { linkArea.innerHTML = ''; linkArea.appendChild(copyBox(studentLink(null))); } }),
+      el('button', { class: 'secondary', text: 'Link for students', onclick: function () { linkArea.innerHTML = ''; linkArea.appendChild(copyBox(studentLink(null))); } }),
       el('button', { class: 'link', text: 'Sign out', onclick: function () { store('pin', null); PIN = null; teacherLogin(); } })),
     linkArea,
-    d.assignments.length ? el('div', {}, cards) : msg('info', 'No assignments yet. Press “New assignment” to add the first one with its notes and marking guide.')
+    courses.length ? el('div', {}, courseCards)
+      : msg('info', 'Start by adding a course, for example “STB-CH 101 The Early Church”. Inside each course you upload your notes, see the practice questions made from them, and set and grade assignments.'),
+    loose.length ? el('div', { style: 'margin-top:18px' },
+      el('h2', { text: 'Assignments not in a course' }),
+      el('p', { class: 'muted small', text: 'Press Edit on one and choose its course to move it.' }),
+      el('div', {}, loose.map(assignmentCard))) : null
   );
+}
+
+function editCourse(c) {
+  var name = el('input', { type: 'text', value: c ? c.name : '', placeholder: 'e.g. STB-CH 101 The Early Church' });
+  var out = el('div');
+  var save = el('button', { class: 'big', text: c ? 'Save' : 'Add course' });
+  save.addEventListener('click', function () {
+    out.innerHTML = ''; save.disabled = true;
+    run('saveCourse', PIN, { id: c ? c.id : '', name: name.value }).then(function (id) { CUR_COURSE = id; teacherHome(); })
+      .catch(function (e) { save.disabled = false; out.appendChild(msg('err', e.message)); });
+  });
+  show(
+    el('button', { class: 'link', text: '← Back', onclick: backToList }),
+    el('div', { class: 'card' },
+      el('h2', { text: c ? 'Rename course' : 'New course' }),
+      el('label', { text: 'Course name' }), name,
+      el('p', { class: 'muted small', text: c ? 'Its Drive folders and its assignments follow the new name.'
+        : 'This makes a notes folder for the course in your Study notes folder, and a folder for its practice questions in the Quiz Bank.' }),
+      el('div', { style: 'margin-top:14px' }, save), out));
+  setTimeout(function () { name.focus(); }, 30);
+}
+
+function courseView(id) {
+  CUR_COURSE = id;
+  show(loading('Opening the course…'));
+  run('getCourseData', PIN, id).then(function (c) {
+    if (CUR_COURSE !== id) return;
+    var assignments = TDATA.assignments.filter(function (a) { return a.course === c.name; });
+
+    // 1. Notes
+    var noteList = el('div');
+    c.notes.forEach(function (n) {
+      var spot = el('span');
+      noteList.appendChild(el('div', { class: 'row between', style: 'padding:6px 0;border-bottom:1px solid var(--line)' },
+        el('span', {}, safeUrl(n.url) ? el('a', { href: n.url, target: '_blank', text: n.name }) : n.name,
+          el('span', { class: 'muted small', text: '  ' + sizeText(n.size) + ' · ' + n.added })),
+        el('span', {}, spot, el('button', { class: 'link', text: 'Remove', style: 'color:var(--bad)', onclick: function (ev) {
+          spot.innerHTML = '';
+          var yes = el('button', { class: 'link', text: 'Yes, remove', style: 'color:var(--bad);font-weight:600' });
+          yes.addEventListener('click', function () {
+            yes.disabled = true;
+            run('deleteNote', PIN, c.id, n.id).then(function () { courseView(c.id); }).catch(function (e) { spot.textContent = e.message; });
+          });
+          spot.appendChild(yes);
+        } }))));
+    });
+    var picker = el('input', { type: 'file', multiple: true, accept: '.pdf,.doc,.docx,.ppt,.pptx,.txt,image/*' });
+    var upStatus = el('div');
+    var upBtn = el('button', { text: 'Upload notes' });
+    upBtn.addEventListener('click', function () {
+      var files = Array.prototype.slice.call(picker.files || []);
+      upStatus.innerHTML = '';
+      if (!files.length) return upStatus.appendChild(msg('err', 'Choose one or more files first.'));
+      upBtn.disabled = true;
+      var label = el('div', { class: 'muted small' }); upStatus.appendChild(label);
+      var limit = (CONFIG.maxFileMb || 15) * 1024 * 1024;
+      var chain = Promise.resolve();
+      files.forEach(function (f, i) {
+        chain = chain.then(function () {
+          label.textContent = 'Uploading ' + (i + 1) + ' of ' + files.length + ': ' + f.name + '…';
+          return compressImage(f);
+        }).then(function (ready) {
+          if (ready.size > limit) throw new Error(f.name + ' is too large (over ' + CONFIG.maxFileMb + ' MB).');
+          return readAsBase64(ready).then(function (b64) {
+            return run('uploadNote', PIN, c.id, { name: ready.name || f.name, mimeType: ready.type || f.type, data: b64 });
+          });
+        });
+      });
+      chain.then(function () { courseView(c.id); })
+        .catch(function (e) { upBtn.disabled = false; label.textContent = ''; upStatus.appendChild(msg('err', e.message)); });
+    });
+    var notesCard = el('div', { class: 'card' },
+      el('h2', { text: '1. Notes' }),
+      el('p', { class: 'muted small', text: 'Upload one file per topic and name it after the topic, e.g. “The Council of Nicaea.docx”. Word, PDF, PowerPoint or photos. Practice questions are made from these notes.' }),
+      c.notes.length ? noteList : msg('info', 'No notes yet.'),
+      el('label', { text: 'Add notes' }), picker,
+      el('div', { class: 'row', style: 'margin-top:8px' }, upBtn,
+        safeUrl(c.notesUrl) ? el('a', { class: 'btn secondary', href: c.notesUrl, target: '_blank', text: 'Notes folder in Drive' }) : null),
+      upStatus);
+
+    // 2. Practice questions
+    var topicRows = c.topics.map(function (t) {
+      return el('div', { style: 'padding:8px 0;border-bottom:1px solid var(--line)' },
+        el('strong', { text: t.topic }),
+        el('div', { class: 'muted small', text: [t.id ? t.mcqCount + ' multiple choice' : '', t.saId ? t.saCount + ' short answers' : ''].filter(Boolean).join(' · ') }),
+        el('div', { class: 'filelinks' },
+          safeUrl(t.url) ? el('a', { href: t.url, target: '_blank', text: 'Multiple-choice sheet' }) : null,
+          safeUrl(t.saUrl) ? el('a', { href: t.saUrl, target: '_blank', text: 'Short-answer sheet' }) : null));
+    });
+    var practiceCard = el('div', { class: 'card' },
+      el('h2', { text: '2. Practice questions' }),
+      c.topics.length ? el('div', {}, topicRows) : msg('info', 'No practice questions yet.'),
+      el('p', { class: 'muted small', style: 'margin-top:8px', text: 'Claude turns new notes into questions on the 1st and 15th of each month, and students see them at once in Practice. To get them sooner, tell Claude: “Make practice questions for ' + c.name + ' from my new notes.”' }));
+
+    // 3. Assignments
+    var assignCard = el('div', { class: 'card' },
+      el('div', { class: 'row between' },
+        el('h2', { text: '3. Assignments' }),
+        el('button', { text: '+ New assignment', onclick: function () { editAssignment(null, c.name); } })),
+      el('p', { class: 'muted small', text: 'Set the question and your marking guide here; students hand in their work in the app and you grade it here.' }),
+      assignments.length ? null : msg('info', 'No assignments in this course yet.'));
+    show(
+      el('button', { class: 'link', text: '← All courses', onclick: teacherHomeRender }),
+      el('div', { class: 'row between' },
+        el('h2', { text: c.name }),
+        el('button', { class: 'secondary', text: 'Rename', onclick: function () { editCourse(c); } })),
+      notesCard, practiceCard, assignCard,
+      el('div', {}, assignments.map(assignmentCard)));
+  }).catch(function (e) { show(el('button', { class: 'link', text: '← All courses', onclick: teacherHomeRender }), msg('err', e.message)); });
 }
 
 function alertBox(text) { var m = msg('err', text); app.insertBefore(m, app.firstChild); window.scrollTo(0, 0); }
@@ -275,11 +407,14 @@ function deleteBox(a) {
   return box;
 }
 
-function editAssignment(a) {
-  a = a || { open: true };
+function editAssignment(a, courseName) {
+  a = a || { open: true, course: courseName || '' };
+  var names = (TDATA.courses || []).map(function (c) { return c.name; });
+  if (a.course && names.indexOf(a.course) < 0) names.push(a.course);
   var f = {
     title: el('input', { type: 'text', value: a.title || '', placeholder: 'e.g. Assignment 2: The Council of Nicaea' }),
-    course: el('input', { type: 'text', value: a.course || '', placeholder: 'e.g. STB-CH 101 The Early Church' }),
+    course: el('select', {}, [el('option', { value: '', text: '(No course)' })].concat(names.map(function (n) {
+      var o = el('option', { value: n, text: n }); if (n === a.course) o.selected = true; return o; }))),
     maxMarks: el('input', { type: 'number', min: '0', value: a.maxMarks || '' }),
     dueDate: el('input', { type: 'datetime-local', value: a.dueDate || '' }),
     instructions: el('textarea', { value: a.instructions || '', placeholder: 'The question(s) and what students must do. Students see this.' }),
@@ -296,13 +431,16 @@ function editAssignment(a) {
       id: a.id || '', title: f.title.value, course: f.course.value, maxMarks: f.maxMarks.value,
       dueDate: f.dueDate.value, instructions: f.instructions.value, notes: f.notes.value,
       markingGuide: f.markingGuide.value, open: f.open.checked
-    }).then(teacherHome).catch(function (e) {
+    }).then(function () {
+      var c = (TDATA.courses || []).filter(function (x) { return x.name === f.course.value; })[0];
+      CUR_COURSE = c ? c.id : null; teacherHome();
+    }).catch(function (e) {
       save.disabled = false; save.textContent = 'Save assignment';
       out.appendChild(msg('err', e.message));
     });
   });
   show(
-    el('button', { class: 'link', text: '← Back', onclick: teacherHomeRender }),
+    el('button', { class: 'link', text: '← Back', onclick: backToList }),
     el('div', { class: 'card' },
       el('h2', { text: a.id ? 'Edit assignment' : 'New assignment' }),
       el('label', { text: 'Title *' }), f.title,
@@ -370,7 +508,7 @@ function submissionsView(a) {
     DRAFT_CARDS = {};
     renderTabs(); renderList();
     show(
-      el('button', { class: 'link', text: '← Assignments', onclick: teacherHome }),
+      el('button', { class: 'link', text: CUR_COURSE ? '← Back to the course' : '← Assignments', onclick: teacherHome }),
       el('h2', { text: a.title }),
       el('div', { class: 'row small', style: 'margin-bottom:10px' },
         safeUrl(a.folderUrl) ? el('a', { class: 'btn secondary', href: a.folderUrl, target: '_blank', text: 'Open folder in Drive' }) : null,
