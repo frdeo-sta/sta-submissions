@@ -82,6 +82,13 @@
   .qtext{font:600 18px/1.4 Georgia,"Times New Roman",serif;margin:6px 0 14px}
   .navrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
   .navrow button{padding:12px 8px}
+  .sa-box{min-height:150px;line-height:1.5}
+  .kp{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:9px;margin:0 0 6px;background:#fff;font-weight:400;cursor:pointer}
+  .kp input{margin-top:4px;width:18px;height:18px;flex:none}
+  .kp.found{border-color:var(--ok);background:#e4f2ea}
+  .kp .hint{display:block;font-size:12px;color:var(--ok);font-weight:600}
+  .model{background:#fffdf9;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0;white-space:pre-wrap}
+  mark{background:#fbefd9;color:inherit;padding:0 2px;border-radius:3px}
 </style>
 </head>
 <body>
@@ -440,8 +447,10 @@ function practiceHome() {
   show(navRow('practice'), loading('Loading topics…'));
   run('getQuizTopics').then(function (topics) {
     var cards = topics.map(function (t) {
-      return el('div', { class: 'card click', onclick: function () { quizStart(t); } },
-        el('div', { class: 'row between' }, el('strong', { text: t.topic }), el('span', { class: 'tag', text: 'Start ›' })));
+      var kinds = [t.id ? 'Multiple choice' : '', t.saId ? 'Short answers' : ''].filter(Boolean).join(' · ');
+      return el('div', { class: 'card click', onclick: function () { topicMenu(t); } },
+        el('div', { class: 'row between' }, el('strong', { text: t.topic }), el('span', { class: 'tag', text: 'Start ›' })),
+        el('div', { class: 'muted small', text: kinds }));
     });
     show(
       navRow('practice'),
@@ -516,6 +525,135 @@ function quizRoundEnd(st) {
       el('p', { class: 'muted small', text: pct >= 80 ? 'Well done. Try another round to make it stick.' : 'Go through the questions again; they come in a new order each time.' })),
     el('div', { class: 'row', style: 'justify-content:center' },
       el('button', { text: 'Go again', onclick: function () { st.order = shuffle(st.all.slice()); st.i = 0; st.round++; quizQuestion(st); } }),
+      el('button', { class: 'secondary', text: 'Other topics', onclick: practiceHome }))
+  );
+}
+function topicMenu(t) {
+  if (t.id && !t.saId) return quizStart(t);
+  if (t.saId && !t.id) return saStart(t);
+  show(
+    navRow('practice'),
+    el('button', { class: 'link', text: '← Topics', onclick: practiceHome }),
+    el('div', { class: 'card' },
+      el('h2', { text: t.topic }),
+      el('p', { class: 'muted', text: 'How would you like to practise?' }),
+      el('button', { class: 'big', style: 'margin-bottom:8px', text: '☑ Multiple choice', onclick: function () { quizStart(t); } }),
+      el('button', { class: 'big secondary', text: '✍ Short answers', onclick: function () { saStart(t); } }))
+  );
+}
+
+/* ---------- short answers ---------- */
+var STOP = ('the,and,that,with,from,this,which,were,was,they,their,there,have,has,had,been,into,also,about,after,before,would,could,should,because,other,these,those,than,then,them,what,when,where,while,who,whom,whose,will,shall,upon,over,under,more,most,such,only,some,very').split(',');
+function norm(s) { return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9\s]/g, ' ').replace(/\s+/g, ' ').trim(); }
+function stem(w) { return w.length > 5 ? w.slice(0, w.length - 2) : w; }
+function pointWords(p) {
+  if (p.words && p.words.length) return p.words;
+  return norm(p.text).split(' ').filter(function (w) { return w.length >= 5 && STOP.indexOf(w) < 0; });
+}
+function wordFound(word, text) {
+  var w = norm(word); if (!w) return false;
+  if (w.indexOf(' ') >= 0) return text.indexOf(w) >= 0;
+  return text.split(' ').some(function (t) { return t === w || (t.length >= 4 && stem(t) === stem(w)) || (w.length >= 6 && t.indexOf(stem(w)) === 0); });
+}
+function pointFound(p, text) {
+  var ws = pointWords(p); if (!ws.length) return false;
+  var hits = ws.filter(function (w) { return wordFound(w, text); }).length;
+  return p.words && p.words.length ? hits >= 1 : hits >= Math.max(1, Math.ceil(ws.length / 2));
+}
+function highlighted(answer, points) {
+  var words = [];
+  points.forEach(function (p) { pointWords(p).forEach(function (w) { if (norm(w).indexOf(' ') < 0) words.push(stem(norm(w))); }); });
+  var out = el('div', { class: 'model', style: 'background:#fff' });
+  answer.split(/(\s+)/).forEach(function (tok) {
+    var n = norm(tok);
+    var hit = n && words.some(function (w) { return w.length >= 3 && (n === w || n.indexOf(w) === 0); });
+    out.appendChild(hit ? el('mark', { text: tok }) : document.createTextNode(tok));
+  });
+  return out;
+}
+
+function saStart(t) {
+  show(navRow('practice'), loading('Loading questions…'));
+  run('getShortQuestions', t.saId).then(function (data) {
+    if (!data.questions.length) return show(navRow('practice'), msg('info', 'This topic has no short-answer questions yet.'));
+    saQuestion({ t: t, topic: data.topic, all: data.questions, order: shuffle(data.questions.slice()), i: 0, got: 0, of: 0, round: 1 });
+  }).catch(function (e) { show(navRow('practice'), msg('err', e.message)); });
+}
+
+function saQuestion(st) {
+  if (st.i >= st.order.length) return saRoundEnd(st);
+  var q = st.order[st.i];
+  var MAXL = 5, MAXC = 600;
+  var box = el('textarea', { class: 'sa-box', rows: 5, maxlength: String(MAXC), placeholder: 'Write your answer here (up to 5 lines)' });
+  var count = el('div', { class: 'muted small', style: 'text-align:right', text: '0 / 5 lines' });
+  var err = el('div', { class: 'small', style: 'color:var(--bad)' });
+  var after = el('div');
+  var score = el('span', { class: 'tag grey', text: 'Points ' + st.got + ' / ' + st.of });
+  var check = el('button', { class: 'big', text: 'Check my answer' });
+  var next = el('button', { class: 'big hidden', text: st.i + 1 < st.order.length ? 'Next question' : 'See my score' });
+  function lines(v) { return v ? v.split('\n').length : 0; }
+  box.addEventListener('input', function () {
+    var v = box.value, parts = v.split('\n');
+    if (parts.length > MAXL) { box.value = parts.slice(0, MAXL).join('\n'); }
+    count.textContent = lines(box.value) + ' / 5 lines';
+    err.textContent = '';
+  });
+  check.addEventListener('click', function () {
+    var ans = box.value.trim();
+    if (!ans) { err.textContent = 'Write an answer first.'; return; }
+    box.readOnly = true; check.classList.add('hidden');
+    var text = norm(ans);
+    var ticks = [];
+    var list = el('div');
+    q.points.forEach(function (p) {
+      var found = pointFound(p, text);
+      var cb = el('input', { type: 'checkbox', checked: found });
+      ticks.push(cb);
+      var lab = el('label', { class: 'kp' + (found ? ' found' : '') }, cb,
+        el('span', {}, document.createTextNode(p.text), found ? el('span', { class: 'hint', text: '✓ found in your answer' }) : null));
+      cb.addEventListener('change', function () { lab.classList.toggle('found', cb.checked); });
+      list.appendChild(lab);
+    });
+    after.appendChild(el('h3', { text: 'Your answer' }));
+    after.appendChild(highlighted(ans, q.points));
+    if (q.answer) { after.appendChild(el('h3', { text: 'Model answer' })); after.appendChild(el('div', { class: 'model', text: q.answer })); }
+    if (q.points.length) {
+      after.appendChild(el('h3', { text: 'Key points' }));
+      after.appendChild(el('p', { class: 'muted small', style: 'margin:0 0 6px', text: 'Ticked points were found in your answer. Untick any you did not really cover, and tick any you covered in other words.' }));
+      after.appendChild(list);
+    }
+    next.classList.remove('hidden');
+    next.onclick = function () {
+      var got = ticks.filter(function (c) { return c.checked; }).length;
+      st.got += got; st.of += ticks.length; st.i++;
+      saQuestion(st);
+    };
+    after.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+  show(
+    navRow('practice'),
+    el('div', { class: 'row between', style: 'margin-bottom:6px' },
+      el('button', { class: 'link', text: '← Topics', onclick: practiceHome }), score),
+    el('div', { class: 'card' },
+      el('div', { class: 'muted small', text: st.topic + ' · Short answer ' + (st.i + 1) + ' of ' + st.order.length + (st.round > 1 ? ' · Round ' + st.round : '') }),
+      el('div', { class: 'qtext', text: q.question }),
+      box, count, err, check, after),
+    next
+  );
+  setTimeout(function () { box.focus(); }, 50);
+}
+
+function saRoundEnd(st) {
+  var pct = st.of ? Math.round((st.got / st.of) * 100) : 0;
+  show(
+    navRow('practice'),
+    el('div', { class: 'card center' },
+      el('h2', { text: st.topic + ' – short answers' }),
+      el('div', { class: 'receipt', text: st.got + ' / ' + st.of }),
+      el('p', { class: 'muted', text: 'key points covered (' + pct + '%)' }),
+      el('p', { class: 'muted small', text: pct >= 80 ? 'Well done. Try another round to fix it in memory.' : 'Read the model answers again, then try another round.' })),
+    el('div', { class: 'row', style: 'justify-content:center' },
+      el('button', { text: 'Go again', onclick: function () { st.order = shuffle(st.all.slice()); st.i = 0; st.round++; saQuestion(st); } }),
       el('button', { class: 'secondary', text: 'Other topics', onclick: practiceHome }))
   );
 }
