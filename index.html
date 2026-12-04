@@ -168,7 +168,7 @@ var PARAMS = {};
     document.getElementById('appTitle').textContent = c.title;
     document.getElementById('appSub').textContent = c.teacher + ' · ' + c.institution;
     if (PARAMS.page === 'result') resultView();
-    else if (PARAMS.page === 'practice') practiceHome();
+    else if (PARAMS.page === 'practice') practiceStart();
     else studentHome();
   }).catch(function (e) {
     show(msg('err', e.message), el('p', { class: 'center' }, el('button', { text: 'Try again', onclick: function () { location.reload(); } })));
@@ -435,7 +435,7 @@ function resultView() {
 function navRow(active) {
   return el('div', { class: 'navrow' },
     el('button', { class: active === 'submit' ? '' : 'secondary', text: '📤 Submit work', onclick: studentHome }),
-    el('button', { class: active === 'practice' ? '' : 'secondary', text: '📝 Practice quizzes', onclick: practiceHome }));
+    el('button', { class: active === 'practice' ? '' : 'secondary', text: '📝 Practice quizzes', onclick: practiceStart }));
 }
 
 function shuffle(a) {
@@ -443,27 +443,47 @@ function shuffle(a) {
   return a;
 }
 
+var PRACTICE = null, PRACTICE_GROUP = null;
+function practiceStart() { PRACTICE_GROUP = null; practiceHome(); }
+
 function practiceHome() {
-  show(navRow('practice'), loading('Loading topics…'));
-  run('getQuizTopics').then(function (topics) {
-    var cards = topics.map(function (t) {
-      var kinds = [t.id ? 'Multiple choice' : '', t.saId ? 'Short answers' : ''].filter(Boolean).join(' · ');
-      return el('div', { class: 'card click', onclick: function () { topicMenu(t); } },
-        el('div', { class: 'row between' }, el('strong', { text: t.topic }), el('span', { class: 'tag', text: 'Start ›' })),
-        el('div', { class: 'muted small', text: kinds }));
+  if (!PRACTICE) {
+    show(navRow('practice'), loading('Loading topics…'));
+    return run('getPracticeCourses').then(function (groups) { PRACTICE = groups; practiceHome(); })
+      .catch(function (e) { show(navRow('practice'), msg('err', e.message)); });
+  }
+  var groups = PRACTICE;
+  if (groups.length === 1) PRACTICE_GROUP = groups[0].courseId;
+  var g = groups.filter(function (x) { return x.courseId === PRACTICE_GROUP; })[0];
+  if (!g) {
+    var courseCards = groups.map(function (x) {
+      return el('div', { class: 'card click', onclick: function () { PRACTICE_GROUP = x.courseId; practiceHome(); } },
+        el('div', { class: 'row between' }, el('strong', { text: x.name }), el('span', { class: 'tag', text: 'Open ›' })),
+        el('div', { class: 'muted small', text: x.topics.length + (x.topics.length === 1 ? ' topic' : ' topics') }));
     });
-    show(
+    return show(
       navRow('practice'),
       el('h2', { text: 'Practice quizzes' }),
-      el('p', { class: 'muted', text: 'Choose a topic. Answer one question at a time; you will see at once whether you were right. Practise as often as you like.' }),
-      topics.length ? el('div', {}, cards) : msg('info', 'No quizzes yet. Your lecturer will add them soon.')
-    );
-  }).catch(function (e) { show(navRow('practice'), msg('err', e.message)); });
+      el('p', { class: 'muted', text: 'Choose your course.' }),
+      groups.length ? el('div', {}, courseCards) : msg('info', 'No quizzes yet. Your lecturer will add them soon.'));
+  }
+  var cards = g.topics.map(function (t) {
+    var kinds = [t.id ? 'Multiple choice' : '', t.saId ? 'Short answers' : ''].filter(Boolean).join(' · ');
+    return el('div', { class: 'card click', onclick: function () { topicMenu(t); } },
+      el('div', { class: 'row between' }, el('strong', { text: t.topic }), el('span', { class: 'tag', text: 'Start ›' })),
+      el('div', { class: 'muted small', text: kinds }));
+  });
+  show(
+    navRow('practice'),
+    groups.length > 1 ? el('button', { class: 'link', text: '← All courses', onclick: practiceStart }) : null,
+    el('h2', { text: groups.length > 1 ? g.name : 'Practice quizzes' }),
+    el('p', { class: 'muted', text: 'Choose a topic. Answer one question at a time; you will see at once whether you were right. Practise as often as you like.' }),
+    el('div', {}, cards));
 }
 
 function quizStart(t) {
   show(navRow('practice'), loading('Loading questions…'));
-  run('getQuizQuestions', t.id).then(function (data) {
+  run('getQuizQuestions', t.id, t.courseId || '').then(function (data) {
     if (!data.questions.length) return show(navRow('practice'), msg('info', 'This topic has no questions yet.'));
     var state = { topic: data.topic, all: data.questions, order: shuffle(data.questions.slice()), i: 0, right: 0, done: 0, round: 1 };
     quizQuestion(state);
@@ -574,7 +594,7 @@ function highlighted(answer, points) {
 
 function saStart(t) {
   show(navRow('practice'), loading('Loading questions…'));
-  run('getShortQuestions', t.saId).then(function (data) {
+  run('getShortQuestions', t.saId, t.courseId || '').then(function (data) {
     if (!data.questions.length) return show(navRow('practice'), msg('info', 'This topic has no short-answer questions yet.'));
     saQuestion({ t: t, topic: data.topic, all: data.questions, order: shuffle(data.questions.slice()), i: 0, got: 0, of: 0, round: 1 });
   }).catch(function (e) { show(navRow('practice'), msg('err', e.message)); });
