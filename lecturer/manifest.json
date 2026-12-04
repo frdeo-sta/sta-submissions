@@ -1,6 +1,6 @@
 {
-  "name": "STA Lecturer",
-  "short_name": "STA Lecturer",
+  "name": "Aquinas Learning – Lecturer",
+  "short_name": "Aquinas Lecturer",
   "description": "Lecturer page: assignments, submissions and marks.",
   "start_url": "./",
   "scope": "./",
