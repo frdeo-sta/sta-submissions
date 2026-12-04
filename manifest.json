@@ -1,7 +1,7 @@
 {
-  "name": "STA Assignment Submissions",
-  "short_name": "STA Submissions",
-  "description": "Submit assignments to Fr. Deo Nyamutale, St. Thomas Aquinas Seminary.",
+  "name": "Aquinas Learning",
+  "short_name": "Aquinas Learning",
+  "description": "Notes, practice quizzes and assignments – St. Thomas Aquinas Seminary.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
