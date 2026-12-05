@@ -313,9 +313,18 @@ function courseView(id) {
     var noteList = el('div');
     c.notes.forEach(function (n) {
       var spot = el('span');
+      var share = el('input', { type: 'checkbox', checked: n.shared });
+      var shareNote = el('span', { class: 'small muted' });
+      share.addEventListener('change', function () {
+        share.disabled = true; shareNote.textContent = ' Saving…';
+        run('setNoteShared', PIN, c.id, n.id, share.checked).then(function (on) {
+          n.shared = on; share.checked = on; share.disabled = false; shareNote.textContent = on ? ' ✓ shared' : ' ✓ private';
+        }).catch(function (e) { share.checked = !share.checked; share.disabled = false; shareNote.textContent = ' ' + e.message; });
+      });
       noteList.appendChild(el('div', { class: 'row between', style: 'padding:6px 0;border-bottom:1px solid var(--line)' },
         el('span', {}, safeUrl(n.url) ? el('a', { href: n.url, target: '_blank', text: n.name }) : n.name,
-          el('span', { class: 'muted small', text: '  ' + sizeText(n.size) + ' · ' + n.added })),
+          el('span', { class: 'muted small', text: '  ' + sizeText(n.size) + ' · ' + n.added }),
+          el('label', { class: 'row small', style: 'font-weight:500;margin:4px 0 0;gap:6px' }, share, 'Students can see this', shareNote)),
         el('span', {}, spot, el('button', { class: 'link', text: 'Remove', style: 'color:var(--bad)', onclick: function (ev) {
           spot.innerHTML = '';
           var yes = el('button', { class: 'link', text: 'Yes, remove', style: 'color:var(--bad);font-weight:600' });
@@ -353,7 +362,7 @@ function courseView(id) {
     });
     var notesCard = el('div', { class: 'card' },
       el('h2', { text: '1. Notes' }),
-      el('p', { class: 'muted small', text: 'Upload one file per topic and name it after the topic, e.g. “The Council of Nicaea.docx”. Word, PDF, PowerPoint or photos. Practice questions are made from these notes.' }),
+      el('p', { class: 'muted small', text: 'Upload one file per topic and name it after the topic, e.g. “The Council of Nicaea.docx”. Word, PDF, PowerPoint or photos. Practice questions are made from these notes. New notes stay private; tick “Students can see this” to show a file in the students’ app under Course notes.' }),
       c.notes.length ? noteList : msg('info', 'No notes yet.'),
       el('label', { text: 'Add notes' }), picker,
       el('div', { class: 'row', style: 'margin-top:8px' }, upBtn,
