@@ -80,7 +80,7 @@
   .opt.wrong .mk{background:var(--bad);border-color:var(--bad);color:#fff}
   .opt:disabled{opacity:1;cursor:default}
   .qtext{font:600 18px/1.4 Georgia,"Times New Roman",serif;margin:6px 0 14px}
-  .navrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
+  .navrow{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:0 0 14px}
   .navrow button{padding:12px 8px}
   .sa-box{min-height:150px;line-height:1.5}
   .kp{display:flex;gap:10px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:9px;margin:0 0 6px;background:#fff;font-weight:400;cursor:pointer}
@@ -169,6 +169,7 @@ var PARAMS = {};
     document.getElementById('appSub').textContent = c.teacher + ' · ' + c.institution;
     if (PARAMS.page === 'result') resultView();
     else if (PARAMS.page === 'practice') practiceStart();
+    else if (PARAMS.page === 'notes') notesStart();
     else studentHome();
   }).catch(function (e) {
     show(msg('err', e.message), el('p', { class: 'center' }, el('button', { text: 'Try again', onclick: function () { location.reload(); } })));
@@ -435,7 +436,49 @@ function resultView() {
 function navRow(active) {
   return el('div', { class: 'navrow' },
     el('button', { class: active === 'submit' ? '' : 'secondary', text: '📤 Submit work', onclick: studentHome }),
-    el('button', { class: active === 'practice' ? '' : 'secondary', text: '📝 Practice quizzes', onclick: practiceStart }));
+    el('button', { class: active === 'notes' ? '' : 'secondary', text: '📚 Course notes', onclick: notesStart }),
+    el('button', { class: active === 'practice' ? '' : 'secondary', text: '📝 Practice', onclick: practiceStart }));
+}
+
+/* ---------- course notes ---------- */
+var NOTES = null, NOTES_GROUP = null;
+function notesStart() { NOTES = null; NOTES_GROUP = null; notesHome(); }
+function fileIcon(f) {
+  var n = (f.name || '').toLowerCase();
+  return /\.pdf$/.test(n) ? '📄' : /\.docx?$/.test(n) ? '📝' : /\.pptx?$/.test(n) ? '📊' : /^image\//.test(f.type || '') ? '🖼️' : '📁';
+}
+function notesHome() {
+  if (!NOTES) {
+    show(navRow('notes'), loading('Loading notes…'));
+    return run('getCourseNotes').then(function (g) { NOTES = g; notesHome(); })
+      .catch(function (e) { show(navRow('notes'), msg('err', e.message)); });
+  }
+  var groups = NOTES;
+  if (groups.length === 1) NOTES_GROUP = groups[0].courseId;
+  var g = groups.filter(function (x) { return x.courseId === NOTES_GROUP; })[0];
+  if (!g) {
+    return show(navRow('notes'),
+      el('h2', { text: 'Course notes' }),
+      groups.length ? el('p', { class: 'muted', text: 'Choose your course.' }) : null,
+      groups.length ? el('div', {}, groups.map(function (x) {
+        return el('div', { class: 'card click', onclick: function () { NOTES_GROUP = x.courseId; notesHome(); } },
+          el('div', { class: 'row between' }, el('strong', { text: x.name }), el('span', { class: 'tag', text: 'Open ›' })),
+          el('div', { class: 'muted small', text: x.files.length + (x.files.length === 1 ? ' file' : ' files') }));
+      })) : msg('info', 'No notes have been shared yet. Your lecturer will add them soon.'));
+  }
+  show(navRow('notes'),
+    groups.length > 1 ? el('button', { class: 'link', text: '← All courses', onclick: function () { NOTES_GROUP = null; notesHome(); } }) : null,
+    el('h2', { text: groups.length > 1 ? g.name : 'Course notes' }),
+    el('p', { class: 'muted small', text: 'Tap a file to read it. Use Download to keep a copy on your phone for reading offline.' }),
+    el('div', {}, g.files.map(function (f) {
+      return el('div', { class: 'card' },
+        el('div', { class: 'row between' },
+          el('strong', { text: fileIcon(f) + ' ' + f.name.replace(/\.[^.]+$/, '') }),
+          el('span', { class: 'muted small', text: sizeText(f.size) })),
+        el('div', { class: 'row', style: 'margin-top:8px' },
+          safeUrl(f.url) ? el('a', { class: 'btn', href: f.url, target: '_blank', rel: 'noopener', text: 'Open' }) : null,
+          safeUrl(f.download) ? el('a', { class: 'btn secondary', href: f.download, target: '_blank', rel: 'noopener', text: 'Download' }) : null));
+    })));
 }
 
 function shuffle(a) {
